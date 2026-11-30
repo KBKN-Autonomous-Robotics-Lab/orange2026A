@@ -115,13 +115,13 @@ def generate_launch_description():
         ),
    
         #gps ekf edit
-        Node(package='try_navigation',
-            executable='ekf_myself_gps',
-            name='sensor_fusion',
-            output='screen',
-            parameters=[{'use_sim_time': USE_SIM_TIME}],
-            arguments=[]
-        ),
+        #Node(package='try_navigation',
+        #    executable='ekf_myself_gps',
+        #    name='sensor_fusion',
+        #    output='screen',
+        #    parameters=[{'use_sim_time': USE_SIM_TIME}],
+        #    arguments=[]
+        #),
 
         #gnss match ekf
         Node(package='try_navigation',

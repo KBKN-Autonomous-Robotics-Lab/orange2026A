@@ -55,12 +55,16 @@ class PcdHeightSegmentation(Node):
         #set obs range
         self.OBS_HIGHT_MIN =   180/1000; #hight range[m]
         self.OBS_HIGHT_MIN_SLOPE =   300/1000; #hight range[m]
-        self.OBS_HIGHT_MAX = 1000/1000; #hight range[m]
-        self.OBS_HIGHT_MAX_LEAF = 350/1000; #hight range[m]
+        self.OBS_HIGHT_MAX = 1500/1000; #hight range[m]
+        self.OBS_HIGHT_MAX_LEAF = 1000/1000; #hight range[m]
         self.OBS_MASK_X_MIN = -550/1000; #x mask range[m]
         self.OBS_MASK_X_MAX =  100/1000; #x mask range[m]
         self.OBS_MASK_Y_MIN = -290/1000; #y mask range[m]
         self.OBS_MASK_Y_MAX =  290/1000; #y mask range[m]
+        self.HOKUYO_OBS_MASK_X_MIN = -550/1000; #x mask range[m] sakuseityuu
+        self.HOKUYO_OBS_MASK_X_MAX =  100/1000; #x mask range[m]
+        self.HOKUYO_OBS_MASK_Y_MIN = -290/1000; #y mask range[m]
+        self.HOKUYO_OBS_MASK_Y_MAX =  290/1000; #y mask range[m]
         #set ground range
         self.GROUND_HIGHT_MIN = -150/1000; #hight range[m] # IGVC20250601 -150 -> -10
         self.GROUND_HIGHT_MAX =  150/1000; #hight range[m]
@@ -204,11 +208,12 @@ class PcdHeightSegmentation(Node):
         if self.pcd_obs_livox is None:
             return
 
-        if self.pcd_obs_hokuyo is None:
-            return
+        #if self.pcd_obs_hokuyo is None:
+        #    return
 
         # Livox + Hokuyo
-        pcd_obs = np.concatenate((self.pcd_obs_livox, self.pcd_obs_hokuyo), axis=1)
+        #pcd_obs = np.concatenate((self.pcd_obs_livox, self.pcd_obs_hokuyo), axis=1)
+        pcd_obs = self.pcd_obs_livox
         self.pcd_segment_obs = point_cloud_intensity_msg(pcd_obs.T, t_stamp, 'livox_frame')
         self.pcd_segment_obs_publisher.publish(self.pcd_segment_obs)
         

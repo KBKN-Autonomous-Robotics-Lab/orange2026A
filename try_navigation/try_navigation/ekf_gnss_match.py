@@ -275,6 +275,8 @@ class ExtendedKalmanFilter(Node):
                 Float32, self.occ_topic, self.occ_callback, qos)
         self.sub_wp = self.create_subscription(
             Int32, self.waypoint_topic, self.waypoint_callback, qos)
+        self.sub_match_flag = self.create_subscription(
+            Int32, '/match_flag', self.match_flag_callback, qos)
 
         # ---------------- 配信 ----------------
         self.t = TransformStamped()
@@ -291,6 +293,8 @@ class ExtendedKalmanFilter(Node):
             f'match={self.match_topic} R_match={self.match_sigma:.2f}m '
             f'gnss_off: rects={len(self.off_rects)} wp={len(self.off_waypoints)} '
             f'tf={self.ekf_publish_TF}')
+
+        self.match_flag = 0
 
     def reset_tf_buffer(self):
         # キャッシュのクリアとして、Bufferのインスタンスを再作成（旧と同じ）
@@ -382,6 +386,9 @@ class ExtendedKalmanFilter(Node):
         """（新）/occlusion_rate: 遮蔽率（r_mode=occ 用）."""
         self.occ_value = float(msg.data)
         self.occ_time = self.now_sec()
+    
+    def match_flag_callback(self, msg):
+        self.match_flag = int(msg.data)
 
     # ==================================================================
     # R の決定
@@ -757,7 +764,7 @@ class ExtendedKalmanFilter(Node):
             self.GpsXY = None   # 変更点: 使った GNSS は消す（gps reset）
 
         # ---- マッチングの更新 ----
-        if self.MatchXY is not None:
+        if (self.MatchXY is not None) and (self.match_flag==1):
             status, d2, nu = self.KalfMatchXY(self.MatchXY, self.R_match, now)
             self.debug.update(match_status=status, match_d2=d2, match_innov_x=nu[0],
                               match_innov_y=nu[1], match_sigma=math.sqrt(self.R_match),
