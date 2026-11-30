@@ -110,9 +110,9 @@ class PathFollower(Node):
         self.rh_range_wide = (1.0, 1.3, -1.5, 0.0)
         self.lh_range_wide = (1.0, 1.3, 0.0, 1.5)
         # emergency avoid range (x_min, x_max, y_min, y_max)
-        self.r_near_range = (-0.2, 0.45, -0.5, 0.0)
-        self.l_near_range = (-0.2, 0.45,  0.0, 0.5)
-        self.c_near_range = (0.0, 0.45, -0.4, 0.4)
+        self.r_near_range = (-0.2, 0.55, -0.5, 0.0)
+        self.l_near_range = (-0.2, 0.55,  0.0, 0.5)
+        self.c_near_range = (0.0, 0.55, -0.4, 0.4)
         self.back_near_range = (-0.7, -0.4, -0.4, 0.4)
         # emergency avoid
         self.emergency_turn_active = False
@@ -184,9 +184,9 @@ class PathFollower(Node):
             [187.0, 190.5,-274.0,-254.0, 1.0, 0.0,  0.0, 143], #singoumaeteisisen1
             [192.0, 194.5,-274.0,-254.0, 1.0, 0.0,-95.0, 144], #singoumae1
             [125.0, 130.9,-475.5,-455.0, 1.0, 0.0,177.0, 198], #dourotan4
-            [-65.0, -35.0,-485.5,-435.0, 0.0, 0.0,  0.0, 235], #ekimae no stop
+            [-65.0, -35.0,-485.5,-435.0, 1.0, 0.0,  0.0, 235], #ekimae no stop
             [120.0, 125.0,-475.0,-455.0, 1.0, 0.0, -2.0, 306], #dourotan5
-            [187.0, 210.5,-293.5,-290.0, 1.0, 0.0,  0.0, 354], #singoumaeteisisen2
+            [187.0, 210.5,-294.0,-290.0, 1.0, 0.0,  0.0, 354], #singoumaeteisisen2
             [180.0, 200.5,-279.7,-275.0, 1.0, 0.0,  0.0, 358], #singoumae2
             [113.5, 118.0,-264.0,-244.0, 1.0, 0.0,  0.0, 378], #dourotan6
             [ 40.5,  60.0,-166.0,-160.5, 1.0, 0.0,  0.0, 412], #dourotan7
@@ -254,7 +254,7 @@ class PathFollower(Node):
         else:
             navigation_status = "STOP"
             self.target_yaw = float(goal_handle.request.b)
-            if (197 <= self.waypoint_number <= 199) or (304 <= self.waypoint_number <= 306):
+            if (144 <= self.waypoint_number <= 145) or (197 <= self.waypoint_number <= 199) or (304 <= self.waypoint_number <= 306):
                 self.rotation_flag = 1
         
         # フィードバックの返信
@@ -602,18 +602,18 @@ class PathFollower(Node):
                 or (141 <= self.waypoint_number <= 143) # 143, 144
                 #or (197 <= self.waypoint_number <= 198) # 198
                 #or (304 <= self.waypoint_number <= 305) # 305 GPS stop
-                #or (353 <= self.waypoint_number <= 354) # 354, 358
+                or (353 <= self.waypoint_number <= 354) # 354, 358
                 #or (377 <= self.waypoint_number <= 378) # 378
                 #or (411 <= self.waypoint_number <= 412) # 412
                 #or (416 <= self.waypoint_number <= 417) # 417
-                or (433 <= self.waypoint_number <= 434) # 434
-                or (439 <= self.waypoint_number <= 440) # 440
+                #or (433 <= self.waypoint_number <= 434) # 434
+                #or (439 <= self.waypoint_number <= 440) # 440
             ):
                 # jam条件 active でないこと none_jam_timer から 5s 経っていること）
                 if not self.jam_active:
                     none_elapsed = (now - self.none_jam_timer).nanoseconds / 1e9
                     print(f"none jam timer :{none_elapsed}")
-                    if none_elapsed > 4.0:
+                    if none_elapsed > 2.0:
                         self.jam_active = True
                         self.jam_timer = now
                         self.jam_last_print = -1
@@ -630,7 +630,7 @@ class PathFollower(Node):
                         print(f"time: {sec} sec")
 
                     # stop before 20 sec passed
-                    if elapsed <= 20.0:
+                    if elapsed <= 60.0:
                         speed = 0.0
                         target_rad = 0.0
                         self.last_speed = 0.0
@@ -688,10 +688,10 @@ class PathFollower(Node):
             elif ~np.any(lh_obs) and np.any(rh_obs):   #右寄り　
                 speed = 0.25
                 if (
-                    (25 <= self.waypoint_number <= 38 and (-30 <= theta_z <= 30))
-                    or (116 <= self.waypoint_number <= 127 and (-30 <= theta_z <= 30))
+                    (116 <= self.waypoint_number <= 127 and (-30 <= theta_z <= 30))
                     or (130 <= self.waypoint_number <= 143 and (-30 <= theta_z <= 30))
                 ): 
+                    #(25 <= self.waypoint_number <= 38 and (-30 <= theta_z <= 30))
                     #or (290 <= self.waypoint_number <= 304 and (-30 <= theta_z <= 30))
                     #or (311 <= self.waypoint_number <= 314 and (-30 <= theta_z <= 30))
                     #or (321 <= self.waypoint_number <= 354 and (60 <= theta_z <= 120))
@@ -774,8 +774,8 @@ class PathFollower(Node):
             #print("over write1")
         #if abs(target_theta)  > 90:
         #    speed = -0.10
-        if np.any(c_obs_back) :
-            speed = 0.00     
+        #if np.any(c_obs_back) :
+        #    speed = 0.00     
         
         # down speed for stop waypoint
         if (68 <= self.waypoint_number <= 68) or (self.waypoint_number == 74) or (self.waypoint_number == 92) or (self.waypoint_number == 97) or (self.waypoint_number == 128) or (self.waypoint_number == 143) or (self.waypoint_number == 144) or (self.waypoint_number == 198) or (self.waypoint_number == 305) or (self.waypoint_number == 354) or (self.waypoint_number == 358) or (self.waypoint_number == 378) or (self.waypoint_number == 412) or (self.waypoint_number == 417) or (self.waypoint_number == 434) or (self.waypoint_number == 440):
@@ -1141,7 +1141,7 @@ class PathFollower(Node):
         
         ch_obs = self.pcd_serch(points, 1.0,1.3,-0.4,0.4)
 
-        c_jam_obs = self.pcd_serch(points, 0.0,2.0,-0.6,0.6,0.6,1.0) #1.0,1.3,-0.4,0.4 #1.0,2.0,-0.8,0.8
+        c_jam_obs = self.pcd_serch(points, 0.0,2.0,-0.6,0.6,1.0,1.7) #1.0,1.3,-0.4,0.4 #1.0,2.0,-0.8,0.8
             
         self.r_near_obs = r_near_obs
         self.l_near_obs = l_near_obs
