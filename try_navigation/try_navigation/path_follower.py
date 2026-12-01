@@ -22,6 +22,7 @@ from visualization_msgs.msg import Marker, MarkerArray
 from try_navigation.marker_utils import create_zone_markers, create_target_marker
 from builtin_interfaces.msg import Time
 from geometry_msgs.msg import PointStamped
+from sklearn.cluster import DBSCAN
 
 navigation_status = "Initializing..."
 
@@ -218,6 +219,7 @@ class PathFollower(Node):
         self.jam_last_print = -1
         self.c_jam_obs = 0
         self.waypoint_number = 0
+        self.jam_min_points = 50
 
         # roadside
         self.roadside_detected = False
@@ -1150,7 +1152,13 @@ class PathFollower(Node):
         c_jam_obs = self.pcd_serch(points, 0.0,2.0,-0.6,0.6,1.0,1.7) #1.0,1.3,-0.4,0.4 #1.0,2.0,-0.8,0.8
         if (67 <= self.waypoint_number <= 68) or (265 <= self.waypoint_number <= 279) or (999 <= self.waypoint_number <= 999):
             c_jam_obs = self.pcd_serch(points, 0.0,1.0,-0.6,0.6,1.0,1.7) # for rosokutai
-            
+             # jam: DBSCANで小さいクラスタを除去
+            if c_jam_obs.shape[1] > 0:
+                labels = DBSCAN(eps=0.3, min_samples=3).fit_predict(c_jam_obs[0:2, :].T)
+                ids, counts = np.unique(labels[labels >= 0], return_counts=True)
+                keep = ids[counts >= self.jam_min_points]
+                c_jam_obs = c_jam_obs[:, np.isin(labels, keep)]        
+                
         self.r_near_obs = r_near_obs
         self.l_near_obs = l_near_obs
         self.c_near_obs = c_near_obs
@@ -1165,7 +1173,7 @@ class PathFollower(Node):
         obs_jam_msg = point_cloud_intensity_msg(c_jam_obs.T, t_stamp, 'odom')
         obs_test_msg = point_cloud_intensity_msg(ch_obs.T, t_stamp, 'odom')
         self.pcd_test_publisher.publish(obs_test_msg) 
-        self.pcd_test_publisher.publish(obs_jam_msg)
+        self.pcd_jam_publisher.publish(obs_jam_msg)
         if self.debug_marker:
             self.publish_wall_zone()
     
