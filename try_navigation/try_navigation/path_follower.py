@@ -177,8 +177,8 @@ class PathFollower(Node):
         self.stop_xy = np.array([ 
             #xmin,   xmax,  ymin,  ymax,flag,line, 90deg, wp
             [  999,   999,   999,   999, 0.0, 1.0,  0.0,  68], #siyakusyo1 no stop
-            [ 60.0,  75.0, -50.0, -48.0, 1.0, 0.0,  0.0,  74], #siyakusyo2
-            [ 40.5,  60.0,-140.0,-137.0, 1.0, 0.0,  0.0,  92], #dourotan1
+            [ 60.0,  75.0, -50.0, -46.5, 1.0, 0.0,  0.0,  74], #siyakusyo2
+            [ 40.5,  60.0,-140.0,-136.25, 1.0, 0.0,  0.0,  92], #dourotan1
             [ 40.5,  60.0,-162.0,-159.5, 1.0, 0.0,  0.0,  97], #dourotan2
             [109.5, 111.0,-264.0,-244.0, 1.0, 0.0,  0.0, 128], #dourotan3
             [187.0, 190.5,-274.0,-254.0, 1.0, 0.0,  0.0, 143], #singoumaeteisisen1
@@ -191,7 +191,7 @@ class PathFollower(Node):
             [113.5, 118.0,-264.0,-244.0, 1.0, 0.0,  0.0, 378], #dourotan6
             [ 40.5,  60.0,-166.0,-160.5, 1.0, 0.0,  0.0, 412], #dourotan7
             [ 40.5,  60.0,-142.5,-139.0, 1.0, 0.0,  0.0, 417], #dourotan8
-            [ 53.0,  73.0, -58.0, -55.0, 1.0, 0.0,  0.0, 434], #siyakusyo3
+            [ 53.0,  73.0, -59.0, -55.0, 1.0, 0.0,  0.0, 434], #siyakusyo3
             [ 58.0,  78.0, -25.5, -22.5, 1.0, 0.0,  0.0, 440], #siyakusyo4
             [  999,   999,   999,   999, 0.0, 0.0,  0.0, 999] ]) #
         self.stop_num = 0;
@@ -377,7 +377,7 @@ class PathFollower(Node):
         ##################################################################
         
         ################### Straight Waypoint ############################
-        if (69 <= self.waypoint_number <= 70) or (75 <= self.waypoint_number <= 77) or (143 <= self.waypoint_number <= 148) or (198 <= self.waypoint_number <= 200) or (353 <= self.waypoint_number <= 354) or (358 <= self.waypoint_number <= 361):# or 0 <= self.waypoint_number <= 5:
+        if (69 <= self.waypoint_number <= 70) or (75 <= self.waypoint_number <= 77) or (143 <= self.waypoint_number <= 148) or (198 <= self.waypoint_number <= 200) or (353 <= self.waypoint_number <= 354) or (358 <= self.waypoint_number <= 361) or (265 <= self.waypoint_number <= 279) or (999 <= self.waypoint_number <= 999):# or 0 <= self.waypoint_number <= 5:
             target_waypoint = path[:,-1]
             relative_point_x = target_waypoint[0] - position_x
             relative_point_y = target_waypoint[1] - position_y
@@ -391,10 +391,15 @@ class PathFollower(Node):
         
         #set speed
         
-        speed_set = 0.70#55 AutoNav 1.10
+        speed_set = 0.90#55 AutoNav 1.10
         speed = speed_set
 
-        
+        # down speed for stop waypoint
+        if (68 <= self.waypoint_number <= 68) or (self.waypoint_number == 74) or (self.waypoint_number == 92) or (self.waypoint_number == 97) or (self.waypoint_number == 128) or (self.waypoint_number == 143) or (self.waypoint_number == 144) or (self.waypoint_number == 198) or (self.waypoint_number == 305) or (self.waypoint_number == 354) or (self.waypoint_number == 358) or (self.waypoint_number == 378) or (self.waypoint_number == 412) or (self.waypoint_number == 417) or (self.waypoint_number == 434) or (self.waypoint_number == 440) or (self.waypoint_number == 458):
+            speed = 0.30
+        # up speed for crossing waypoint
+        elif (145 <= self.waypoint_number <= 149) or (359 <= self.waypoint_number <= 362):
+            speed = 0.70
 
         #############################################################
         # Roadside Tracking (Camera)
@@ -594,13 +599,15 @@ class PathFollower(Node):
         now = self.get_clock().now()
         if np.any(c_jam_obs):
             if (
-                (67 <= self.waypoint_number <= 68)      # 68
+                (999 <= self.waypoint_number <= 999) # debug
+                or (67 <= self.waypoint_number <= 68)      # 68
                 or (73 <= self.waypoint_number <= 74)   # 74
                 #or (92 <= self.waypoint_number <= 92)   # 92
                 #or (97 <= self.waypoint_number <= 97)   # 97
                 #or (127 <= self.waypoint_number <= 128) # 128 GPS stop
                 or (141 <= self.waypoint_number <= 143) # 143, 144
                 #or (197 <= self.waypoint_number <= 198) # 198
+                or (265 <= self.waypoint_number <= 279) # rosokutai
                 #or (304 <= self.waypoint_number <= 305) # 305 GPS stop
                 or (353 <= self.waypoint_number <= 354) # 354, 358
                 #or (377 <= self.waypoint_number <= 378) # 378
@@ -630,7 +637,10 @@ class PathFollower(Node):
                         print(f"time: {sec} sec")
 
                     # stop before 20 sec passed
-                    if elapsed <= 60.0:
+                    jam_time = 60.0
+                    if (999 <= self.waypoint_number <= 999) or (67 <= self.waypoint_number <= 68) or (265 <= self.waypoint_number <= 279): # 区間1 67-68,  区間2 265-279
+                        jam_time = 30.0
+                    if elapsed <= jam_time:
                         speed = 0.0
                         target_rad = 0.0
                         self.last_speed = 0.0
@@ -686,7 +696,7 @@ class PathFollower(Node):
             #or ((0 <= self.waypoint_number <= 3) and (0 - self.angle_diff <= theta_z <= 0 + self.angle_diff)) \
             #((25 <= self.waypoint_number <= 28) and (-60 - self.angle_diff <= theta_z <= -60 + self.angle_diff)) \
             elif ~np.any(lh_obs) and np.any(rh_obs):   #右寄り　
-                speed = 0.25
+                speed = 0.45
                 if (
                     (116 <= self.waypoint_number <= 127 and (-30 <= theta_z <= 30))
                     or (130 <= self.waypoint_number <= 143 and (-30 <= theta_z <= 30))
@@ -727,7 +737,7 @@ class PathFollower(Node):
                 target_theta = (target_rad) * (180 / math.pi)
                 print("!!!LH!!!! After target_theta[deg]:",target_theta)
             elif np.any(lh_obs) and ~np.any(rh_obs):  #左寄り 11 <= self.waypoint_number <= 12 \ 
-                speed = 0.25
+                speed = 0.45
                 if (
                     (364 <= self.waypoint_number <= 377 and ((-180 <= theta_z <= -150) or (150 <= theta_z <= 180)))
                     or (384 <= self.waypoint_number <= 395 and ((-180 <= theta_z <= -150) or (150 <= theta_z <= 180)))
@@ -777,13 +787,9 @@ class PathFollower(Node):
         #if np.any(c_obs_back) :
         #    speed = 0.00     
         
-        # down speed for stop waypoint
-        if (68 <= self.waypoint_number <= 68) or (self.waypoint_number == 74) or (self.waypoint_number == 92) or (self.waypoint_number == 97) or (self.waypoint_number == 128) or (self.waypoint_number == 143) or (self.waypoint_number == 144) or (self.waypoint_number == 198) or (self.waypoint_number == 305) or (self.waypoint_number == 354) or (self.waypoint_number == 358) or (self.waypoint_number == 378) or (self.waypoint_number == 412) or (self.waypoint_number == 417) or (self.waypoint_number == 434) or (self.waypoint_number == 440):
-            speed = 0.20
-        # up speed for crossing waypoint
-        elif (145 <= self.waypoint_number <= 149) or (359 <= self.waypoint_number <= 362):
-            speed = 0.70
-        
+        #if (999 <= self.waypoint_number <= 999):    for rosokutai 
+        #    speed = 0.3
+
         #elif abs(target_theta)  > 90:
         #    speed = 0.2
         #else:
@@ -1142,6 +1148,8 @@ class PathFollower(Node):
         ch_obs = self.pcd_serch(points, 1.0,1.3,-0.4,0.4)
 
         c_jam_obs = self.pcd_serch(points, 0.0,2.0,-0.6,0.6,1.0,1.7) #1.0,1.3,-0.4,0.4 #1.0,2.0,-0.8,0.8
+        if (67 <= self.waypoint_number <= 68) or (265 <= self.waypoint_number <= 279) or (999 <= self.waypoint_number <= 999):
+            c_jam_obs = self.pcd_serch(points, 0.0,1.0,-0.6,0.6,1.0,1.7) # for rosokutai
             
         self.r_near_obs = r_near_obs
         self.l_near_obs = l_near_obs

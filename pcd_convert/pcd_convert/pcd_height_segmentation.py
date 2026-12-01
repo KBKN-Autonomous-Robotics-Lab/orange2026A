@@ -39,7 +39,7 @@ class PcdHeightSegmentation(Node):
         
         # Subscriptionを作成。
         self.subscription = self.create_subscription(sensor_msgs.PointCloud2, '/pcd_rotation_merge', self.pcd_heigth_segmentation, qos_profile) #set subscribe pcd topic name /pcd_rotation_merge
-        self.hokuyo_sub = self.create_subscription(sensor_msgs.PointCloud2, '/hokuyo_rotation', self.hokuyo_callback, qos_profile_sub_hokuyo)
+        #self.hokuyo_sub = self.create_subscription(sensor_msgs.PointCloud2, '/hokuyo_rotation', self.hokuyo_callback, qos_profile_sub_hokuyo)
         self.waypoint_number_sub = self.create_subscription(Int32,'/waypoint_number', self.get_waypoint_number, qos_profile_sub)
         self.subscription  # 警告を回避するために設置されているだけです。削除しても挙動はかわりません。
         
@@ -190,9 +190,9 @@ class PcdHeightSegmentation(Node):
         
         #publish for rviz2
         self.pcd_obs_livox = pcd_obs
-        self.publish_obs(t_stamp)
-        #self.pcd_segment_obs = point_cloud_intensity_msg(pcd_obs.T, t_stamp, 'livox_frame')
-        #self.pcd_segment_obs_publisher.publish(self.pcd_segment_obs ) 
+        #self.publish_obs(t_stamp)
+        self.pcd_segment_obs = point_cloud_intensity_msg(pcd_obs.T, t_stamp, 'livox_frame')
+        self.pcd_segment_obs_publisher.publish(self.pcd_segment_obs ) 
         self.pcd_segment_ground = point_cloud_intensity_msg(pcd_ground.T, t_stamp, 'livox_frame')
         self.pcd_segment_ground_publisher.publish(self.pcd_segment_ground ) 
         self.pcd_segment_middle = point_cloud_intensity_msg(pcd_middle.T, t_stamp, 'livox_frame')
