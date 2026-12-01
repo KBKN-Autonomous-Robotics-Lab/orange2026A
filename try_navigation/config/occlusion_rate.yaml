@@ -1,0 +1,40 @@
+# occlusion_rate のパラメータ（上向き LiDAR からリアルタイムに遮蔽率を出す）
+# ekf_gnss_match は r_mode: occ のとき /occlusion_rate を読む
+/**:
+  ros__parameters:
+    # ---- トピック ----
+    cloud_topic: /pcd_rotation_lidar2    # z は地面基準
+    odom_topic: /odom/combine            # 重ね合わせ用（EKF の出力は使わない）
+    output_topic: /occlusion_rate        # + /all, /e45_60, /debug も出す
+    output_band: e45_60                  # /occlusion_rate に出す値: e45_60 / all
+    rate_hz: 2.0
+    stamp_source: auto                   # auto / header / receive
+    odom_tolerance: 0.3                  # 点群と odom の時刻差の許容 [s]
+    stale_sec: 1.0                       # 点群がこれより古ければ出さない
+    log_sec: 5.0
+
+    # ---- LiDAR ----
+    lidar_height: 0.77                   # pcd_rotation_lidar2 の MID360_HIGHT と同じ値 [m]
+    lidar_x: 0.0                         # 取り付け位置（ロボット座標）[m]
+    lidar_y: 0.0
+    fov_max_deg: 52.0                    # 上端の仰角
+
+    # ---- 遮蔽の定義（occlusion_core.py と同じ）----
+    n_rays: 1000
+    ray_el_min_deg: 0.0                  # 分母に入れるレイの下限（0 = GLIM 版と同じ）
+    point_el_min_deg: 15.0
+    min_dist: 1.5
+    max_dist: 30.0
+    hit_angle_deg: 5.0
+    grid_res_deg: 1.0
+    band_el_min_deg: 45.0
+    band_el_max_deg: 60.0
+
+    # ---- 重ね合わせ ----
+    voxel_size: 0.3
+    window_dist: 5.0                     # 走行距離 [m]（最大 10m 程度まで）
+    window_time: 5.0                     # 時間の上限 [s]
+
+    # ---- 真上の死角 ----
+    blind_mode: open                     # open: 点が無ければ空いている扱い / fill: 直下の帯の遮蔽率で埋める
+    fill_band_deg: 7.0
