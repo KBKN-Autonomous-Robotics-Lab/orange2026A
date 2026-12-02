@@ -219,7 +219,7 @@ class PathFollower(Node):
         self.jam_last_print = -1
         self.c_jam_obs = 0
         self.waypoint_number = 0
-        self.jam_min_points = 50
+        self.jam_min_points = 200
 
         # roadside
         self.roadside_detected = False
