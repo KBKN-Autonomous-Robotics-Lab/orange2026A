@@ -622,7 +622,11 @@ class PathFollower(Node):
                 if not self.jam_active:
                     none_elapsed = (now - self.none_jam_timer).nanoseconds / 1e9
                     print(f"none jam timer :{none_elapsed}")
-                    if none_elapsed > 2.0:
+
+                    elapsed_time = 2.0
+                    if (999 <= self.waypoint_number <= 999) or (67 <= self.waypoint_number <= 68) or (265 <= self.waypoint_number <= 279): # 区間1 67-68,  区間2 265-279
+                        elapsed_time = 5.0
+                    if none_elapsed > elapsed_time:
                         self.jam_active = True
                         self.jam_timer = now
                         self.jam_last_print = -1
@@ -641,7 +645,7 @@ class PathFollower(Node):
                     # stop before 20 sec passed
                     jam_time = 60.0
                     if (999 <= self.waypoint_number <= 999) or (67 <= self.waypoint_number <= 68) or (265 <= self.waypoint_number <= 279): # 区間1 67-68,  区間2 265-279
-                        jam_time = 30.0
+                        jam_time = 10.0
                     if elapsed <= jam_time:
                         speed = 0.0
                         target_rad = 0.0
