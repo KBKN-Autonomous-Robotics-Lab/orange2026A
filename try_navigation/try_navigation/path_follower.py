@@ -1170,7 +1170,11 @@ class PathFollower(Node):
         self.c_jam_obs = c_jam_obs
         
         #global test obs rviz2 kesu
-        obs_jam_msg = point_cloud_intensity_msg(c_jam_obs.T, t_stamp, 'odom')
+        jam_rot, jam_rot_matrix = rotation_xyz(c_jam_obs[0:3, :], self.theta_x, self.theta_y, self.theta_z)
+        jam_x_grobal = jam_rot[0,:] + self.position_x
+        jam_y_grobal = jam_rot[1,:] + self.position_y
+        jam_global = np.vstack((jam_x_grobal, jam_y_grobal, c_jam_obs[2,:], c_jam_obs[3,:]), dtype=np.float32)
+        obs_jam_msg = point_cloud_intensity_msg(jam_global.T, t_stamp, 'odom')
         obs_test_msg = point_cloud_intensity_msg(ch_obs.T, t_stamp, 'odom')
         self.pcd_test_publisher.publish(obs_test_msg) 
         self.pcd_jam_publisher.publish(obs_jam_msg)
