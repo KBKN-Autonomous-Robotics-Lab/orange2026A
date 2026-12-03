@@ -22,6 +22,7 @@ from visualization_msgs.msg import Marker, MarkerArray
 from try_navigation.marker_utils import create_zone_markers, create_target_marker
 from builtin_interfaces.msg import Time
 from geometry_msgs.msg import PointStamped
+from sklearn.cluster import DBSCAN
 
 navigation_status = "Initializing..."
 
@@ -61,7 +62,7 @@ class PathFollower(Node):
         )
 
         # set parameter (launch can change this parameter)
-        self.declare_parameter('odom', '/odom/wheel_spimu') # /fusion/odom_gnss_match
+        self.declare_parameter('odom', '/fusion/odom_gnss_match') # /fusion/odom_gnss_match
         
         # define parameter
         odom_topic = self.get_parameter('odom').get_parameter_value().string_value
@@ -119,6 +120,7 @@ class PathFollower(Node):
         self.emergency_turn_rad = 0.0
         self.emergency_angle = 10 # [deg]
         self.emergency_flag = 0
+        self.add_emergency_dist = 0.0
         # safety zone (x_min, x_max, y_min, y_max) [m], obs frame
         # body mask in pcd_height_segmentation: x -0.55~0.10, y -0.29~0.29
         self.safety_stop_range = (0.00, 0.40, -0.35, 0.35)
@@ -218,6 +220,9 @@ class PathFollower(Node):
         self.jam_last_print = -1
         self.c_jam_obs = 0
         self.waypoint_number = 0
+        self.jam_min_points = 200
+        # jam rotation
+        self.jam_rotation_active = False  # 旋回中
 
         # roadside
         self.roadside_detected = False
@@ -395,10 +400,10 @@ class PathFollower(Node):
         speed = speed_set
 
         # down speed for stop waypoint
-        if (68 <= self.waypoint_number <= 68) or (self.waypoint_number == 74) or (self.waypoint_number == 92) or (self.waypoint_number == 97) or (self.waypoint_number == 128) or (self.waypoint_number == 143) or (self.waypoint_number == 144) or (self.waypoint_number == 198) or (self.waypoint_number == 305) or (self.waypoint_number == 354) or (self.waypoint_number == 358) or (self.waypoint_number == 378) or (self.waypoint_number == 412) or (self.waypoint_number == 417) or (self.waypoint_number == 434) or (self.waypoint_number == 440) or (self.waypoint_number == 458):
-            speed = 0.30
+        if (68 <= self.waypoint_number <= 68) or (self.waypoint_number == 74) or (self.waypoint_number == 92) or (self.waypoint_number == 97) or (self.waypoint_number == 128) or (self.waypoint_number == 143) or (self.waypoint_number == 144) or (self.waypoint_number == 198) or (234 <= self.waypoint_number <= 235) or (self.waypoint_number == 305) or (self.waypoint_number == 354) or (356 <= self.waypoint_number <= 358) or (self.waypoint_number == 378) or (self.waypoint_number == 412) or (self.waypoint_number == 417) or (self.waypoint_number == 434) or (self.waypoint_number == 440) or (self.waypoint_number == 458):
+            speed = 0.20
         # up speed for crossing waypoint
-        elif (145 <= self.waypoint_number <= 149) or (359 <= self.waypoint_number <= 362):
+        elif (145 <= self.waypoint_number <= 185) or (241 <= self.waypoint_number <= 279) or (320 <= self.waypoint_number <= 353) or (359 <= self.waypoint_number <= 362):
             speed = 0.70
 
         #############################################################
@@ -595,8 +600,60 @@ class PathFollower(Node):
         #c_obs_back = ( -50<obs_theta) * (obs_theta<  50) * (obs_dist<0.4)
         cf = 1.15        
 
-        #-----------------------jam process-----------------
+        #-----------------------jam turn process-----------------
         now = self.get_clock().now()
+
+        #----------------------- 258～279：旋回処理 -----------------
+        if (258 <= self.waypoint_number <= 279):
+            if np.any(c_jam_obs):
+                # 旋回開始判定
+                if not self.jam_active and not self.jam_rotation_initialized:
+                    none_elapsed = (now - self.none_jam_timer).nanoseconds / 1e9
+
+                    if none_elapsed > 1.0:
+                        self.jam_active = True
+                        self.jam_timer = now
+                        self.jam_last_print = -1
+                        self.target_yaw = (theta_z + target_wp_theta + 180.0) % 360.0 - 180.0
+                        self.jam_rotation_active = True
+                        self.jam_rotation_initialized = True
+                        print(f"JAM detected: Start rotation. Target yaw: {self.target_yaw:.1f}")
+                # 旋回中
+                if self.jam_rotation_active:
+                    yaw_error = self.target_yaw - self.ref_theta_z
+                    if yaw_error > 180:
+                        yaw_error -= 360
+                    elif yaw_error < -180:
+                        yaw_error += 360
+                    yaw_error_rad = math.radians(yaw_error)
+                    yaw_error_rad_pd = self.yaw_sensim0(yaw_error_rad)
+                    twist_msg = geometry_msgs.Twist()
+                    if abs(yaw_error) > 10:
+                        twist_msg.linear.x = 0.0
+                        twist_msg.angular.z = yaw_error_rad_pd
+                        self.cmd_vel_publisher.publish(twist_msg)
+                        return
+                    else:
+                        # 旋回完了
+                        self.last_speed = 0.0
+                        twist_msg.linear.x = 0.0
+                        twist_msg.angular.z = 0.0
+                        self.cmd_vel_publisher.publish(twist_msg)
+                        self.jam_rotation_active = False
+                        self.jam_timer = now
+                        print("JAM rotation completed.")
+                        return
+            else:
+                # jam条件がなくなった場合は旋回処理を解除
+                self.jam_active = False
+                self.jam_rotation_active = False
+                self.jam_rotation_initialized = False
+                self.none_jam_timer = now
+        else:
+            self.jam_rotation_active = False
+            self.jam_rotation_initialized = False
+        #-----------------------jam process-----------------
+        #now = self.get_clock().now()
         if np.any(c_jam_obs):
             if (
                 (999 <= self.waypoint_number <= 999) # debug
@@ -607,7 +664,7 @@ class PathFollower(Node):
                 #or (127 <= self.waypoint_number <= 128) # 128 GPS stop
                 or (141 <= self.waypoint_number <= 143) # 143, 144
                 #or (197 <= self.waypoint_number <= 198) # 198
-                or (265 <= self.waypoint_number <= 279) # rosokutai
+                or (258 <= self.waypoint_number <= 279) # rosokutai
                 #or (304 <= self.waypoint_number <= 305) # 305 GPS stop
                 or (353 <= self.waypoint_number <= 354) # 354, 358
                 #or (377 <= self.waypoint_number <= 378) # 378
@@ -620,7 +677,11 @@ class PathFollower(Node):
                 if not self.jam_active:
                     none_elapsed = (now - self.none_jam_timer).nanoseconds / 1e9
                     print(f"none jam timer :{none_elapsed}")
-                    if none_elapsed > 2.0:
+
+                    elapsed_time = 2.0
+                    if (999 <= self.waypoint_number <= 999) or (67 <= self.waypoint_number <= 68) or (258 <= self.waypoint_number <= 279): # 区間1 67-68,  区間2 258-279
+                        elapsed_time = 2.0
+                    if none_elapsed > elapsed_time:
                         self.jam_active = True
                         self.jam_timer = now
                         self.jam_last_print = -1
@@ -638,8 +699,8 @@ class PathFollower(Node):
 
                     # stop before 20 sec passed
                     jam_time = 60.0
-                    if (999 <= self.waypoint_number <= 999) or (67 <= self.waypoint_number <= 68) or (265 <= self.waypoint_number <= 279): # 区間1 67-68,  区間2 265-279
-                        jam_time = 30.0
+                    if (999 <= self.waypoint_number <= 999) or (67 <= self.waypoint_number <= 68) or (258 <= self.waypoint_number <= 279): # 区間1 67-68,  区間2 258-279
+                        jam_time = 10.0
                     if elapsed <= jam_time:
                         speed = 0.0
                         target_rad = 0.0
@@ -705,6 +766,8 @@ class PathFollower(Node):
                     #or (290 <= self.waypoint_number <= 304 and (-30 <= theta_z <= 30))
                     #or (311 <= self.waypoint_number <= 314 and (-30 <= theta_z <= 30))
                     #or (321 <= self.waypoint_number <= 354 and (60 <= theta_z <= 120))
+                    if self.waypoint_number == 143:
+                        speed = 0.20
                     target_theta = (target_rad) * (180 / math.pi)
                     print("!!!RH!!!! Befor target_theta[deg]:",target_theta)
                     rh_obs_close = max(rh_obs[1,:]) # y0 rh min
@@ -769,10 +832,10 @@ class PathFollower(Node):
         lim_steer = 20
         #lim_steer = 30 24/11/29 ok
         #if abs(target_theta) < 10 and 0.0 < speed and speed < 0.5:
-        if abs(target_theta) < 10:
-            if 0.0 < speed:
-                if speed < 0.5:
-                    speed = 0.5 # autonav 0.8
+        #if abs(target_theta) < 10:
+        #    if 0.0 < speed:
+        #        if speed < 0.5:
+        #            speed = 0.5 # autonav 0.8
         #elif target_theta  < -lim_steer:
         if target_theta  < -lim_steer:
             speed = 0.10
@@ -875,10 +938,12 @@ class PathFollower(Node):
                 #    twist_msg.linear.x = 0.0  # 前進速度 (m/s)
                 #    twist_msg.angular.z = -0.3  # 角速度 (rad/s)
             else:
+                self.last_speed = 0.0
                 twist_msg.linear.x = 0.0  # 前進速度 (m/s)
                 twist_msg.angular.z = 0.0  # 角速度 (rad/s)
                 self.rotation_flag = 0
         else:
+            self.last_speed = 0.0
             twist_msg.linear.x = 0.0  # 前進速度 (m/s)
             twist_msg.angular.z = 0.0  # 角速度 (rad/s)
         
@@ -1148,9 +1213,15 @@ class PathFollower(Node):
         ch_obs = self.pcd_serch(points, 1.0,1.3,-0.4,0.4)
 
         c_jam_obs = self.pcd_serch(points, 0.0,2.0,-0.6,0.6,1.0,1.7) #1.0,1.3,-0.4,0.4 #1.0,2.0,-0.8,0.8
-        if (67 <= self.waypoint_number <= 68) or (265 <= self.waypoint_number <= 279) or (999 <= self.waypoint_number <= 999):
+        if (67 <= self.waypoint_number <= 68) or (258 <= self.waypoint_number <= 279) or (999 <= self.waypoint_number <= 999):
             c_jam_obs = self.pcd_serch(points, 0.0,1.0,-0.6,0.6,1.0,1.7) # for rosokutai
-            
+             # jam: DBSCANで小さいクラスタを除去
+            if c_jam_obs.shape[1] > 0:
+                labels = DBSCAN(eps=0.3, min_samples=3).fit_predict(c_jam_obs[0:2, :].T)
+                ids, counts = np.unique(labels[labels >= 0], return_counts=True)
+                keep = ids[counts >= self.jam_min_points]
+                c_jam_obs = c_jam_obs[:, np.isin(labels, keep)]        
+                
         self.r_near_obs = r_near_obs
         self.l_near_obs = l_near_obs
         self.c_near_obs = c_near_obs
@@ -1162,10 +1233,14 @@ class PathFollower(Node):
         self.c_jam_obs = c_jam_obs
         
         #global test obs rviz2 kesu
-        obs_jam_msg = point_cloud_intensity_msg(c_jam_obs.T, t_stamp, 'odom')
+        jam_rot, jam_rot_matrix = rotation_xyz(c_jam_obs[0:3, :], self.theta_x, self.theta_y, self.theta_z)
+        jam_x_grobal = jam_rot[0,:] + self.position_x
+        jam_y_grobal = jam_rot[1,:] + self.position_y
+        jam_global = np.vstack((jam_x_grobal, jam_y_grobal, c_jam_obs[2,:], c_jam_obs[3,:]), dtype=np.float32)
+        obs_jam_msg = point_cloud_intensity_msg(jam_global.T, t_stamp, 'odom')
         obs_test_msg = point_cloud_intensity_msg(ch_obs.T, t_stamp, 'odom')
         self.pcd_test_publisher.publish(obs_test_msg) 
-        self.pcd_test_publisher.publish(obs_jam_msg)
+        self.pcd_jam_publisher.publish(obs_jam_msg)
         if self.debug_marker:
             self.publish_wall_zone()
     
