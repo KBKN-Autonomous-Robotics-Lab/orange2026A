@@ -120,6 +120,7 @@ class PathFollower(Node):
         self.emergency_turn_rad = 0.0
         self.emergency_angle = 10 # [deg]
         self.emergency_flag = 0
+        self.add_emergency_dist = 0.0
         # safety zone (x_min, x_max, y_min, y_max) [m], obs frame
         # body mask in pcd_height_segmentation: x -0.55~0.10, y -0.29~0.29
         self.safety_stop_range = (0.00, 0.40, -0.35, 0.35)
@@ -602,8 +603,8 @@ class PathFollower(Node):
         #-----------------------jam turn process-----------------
         now = self.get_clock().now()
 
-        #----------------------- 265～279：旋回処理 -----------------
-        if (265 <= self.waypoint_number <= 279):
+        #----------------------- 258～279：旋回処理 -----------------
+        if (258 <= self.waypoint_number <= 279):
             if np.any(c_jam_obs):
                 # 旋回開始判定
                 if not self.jam_active and not self.jam_rotation_initialized:
@@ -662,7 +663,7 @@ class PathFollower(Node):
                 #or (127 <= self.waypoint_number <= 128) # 128 GPS stop
                 or (141 <= self.waypoint_number <= 143) # 143, 144
                 #or (197 <= self.waypoint_number <= 198) # 198
-                or (265 <= self.waypoint_number <= 279) # rosokutai
+                or (258 <= self.waypoint_number <= 279) # rosokutai
                 #or (304 <= self.waypoint_number <= 305) # 305 GPS stop
                 or (353 <= self.waypoint_number <= 354) # 354, 358
                 #or (377 <= self.waypoint_number <= 378) # 378
@@ -677,7 +678,7 @@ class PathFollower(Node):
                     print(f"none jam timer :{none_elapsed}")
 
                     elapsed_time = 2.0
-                    if (999 <= self.waypoint_number <= 999) or (67 <= self.waypoint_number <= 68) or (265 <= self.waypoint_number <= 279): # 区間1 67-68,  区間2 265-279
+                    if (999 <= self.waypoint_number <= 999) or (67 <= self.waypoint_number <= 68) or (258 <= self.waypoint_number <= 279): # 区間1 67-68,  区間2 258-279
                         elapsed_time = 5.0
                     if none_elapsed > elapsed_time:
                         self.jam_active = True
@@ -697,7 +698,7 @@ class PathFollower(Node):
 
                     # stop before 20 sec passed
                     jam_time = 60.0
-                    if (999 <= self.waypoint_number <= 999) or (67 <= self.waypoint_number <= 68) or (265 <= self.waypoint_number <= 279): # 区間1 67-68,  区間2 265-279
+                    if (999 <= self.waypoint_number <= 999) or (67 <= self.waypoint_number <= 68) or (258 <= self.waypoint_number <= 279): # 区間1 67-68,  区間2 258-279
                         jam_time = 10.0
                     if elapsed <= jam_time:
                         speed = 0.0
@@ -1207,7 +1208,7 @@ class PathFollower(Node):
         ch_obs = self.pcd_serch(points, 1.0,1.3,-0.4,0.4)
 
         c_jam_obs = self.pcd_serch(points, 0.0,2.0,-0.6,0.6,1.0,1.7) #1.0,1.3,-0.4,0.4 #1.0,2.0,-0.8,0.8
-        if (67 <= self.waypoint_number <= 68) or (265 <= self.waypoint_number <= 279) or (999 <= self.waypoint_number <= 999):
+        if (67 <= self.waypoint_number <= 68) or (258 <= self.waypoint_number <= 279) or (999 <= self.waypoint_number <= 999):
             c_jam_obs = self.pcd_serch(points, 0.0,1.0,-0.6,0.6,1.0,1.7) # for rosokutai
              # jam: DBSCANで小さいクラスタを除去
             if c_jam_obs.shape[1] > 0:
