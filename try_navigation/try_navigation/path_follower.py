@@ -679,7 +679,7 @@ class PathFollower(Node):
 
                     elapsed_time = 2.0
                     if (999 <= self.waypoint_number <= 999) or (67 <= self.waypoint_number <= 68) or (258 <= self.waypoint_number <= 279): # 区間1 67-68,  区間2 258-279
-                        elapsed_time = 5.0
+                        elapsed_time = 2.0
                     if none_elapsed > elapsed_time:
                         self.jam_active = True
                         self.jam_timer = now
