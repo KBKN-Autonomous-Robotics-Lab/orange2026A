@@ -220,6 +220,8 @@ class PathFollower(Node):
         self.c_jam_obs = 0
         self.waypoint_number = 0
         self.jam_min_points = 200
+        # jam rotation
+        self.jam_rotation_active = False  # 旋回中
 
         # roadside
         self.roadside_detected = False
@@ -397,10 +399,10 @@ class PathFollower(Node):
         speed = speed_set
 
         # down speed for stop waypoint
-        if (68 <= self.waypoint_number <= 68) or (self.waypoint_number == 74) or (self.waypoint_number == 92) or (self.waypoint_number == 97) or (self.waypoint_number == 128) or (self.waypoint_number == 143) or (self.waypoint_number == 144) or (self.waypoint_number == 198) or (self.waypoint_number == 305) or (self.waypoint_number == 354) or (self.waypoint_number == 358) or (self.waypoint_number == 378) or (self.waypoint_number == 412) or (self.waypoint_number == 417) or (self.waypoint_number == 434) or (self.waypoint_number == 440) or (self.waypoint_number == 458):
+        if (68 <= self.waypoint_number <= 68) or (self.waypoint_number == 74) or (self.waypoint_number == 92) or (self.waypoint_number == 97) or (self.waypoint_number == 128) or (self.waypoint_number == 143) or (self.waypoint_number == 144) or (self.waypoint_number == 198) or (234 <= self.waypoint_number <= 235) or (self.waypoint_number == 305) or (self.waypoint_number == 354) or (self.waypoint_number == 358) or (self.waypoint_number == 378) or (self.waypoint_number == 412) or (self.waypoint_number == 417) or (self.waypoint_number == 434) or (self.waypoint_number == 440) or (self.waypoint_number == 458):
             speed = 0.30
         # up speed for crossing waypoint
-        elif (145 <= self.waypoint_number <= 149) or (359 <= self.waypoint_number <= 362):
+        elif (145 <= self.waypoint_number <= 185) or (241 <= self.waypoint_number <= 279) or (320 <= self.waypoint_number <= 353) or (359 <= self.waypoint_number <= 362):
             speed = 0.70
 
         #############################################################
@@ -597,8 +599,59 @@ class PathFollower(Node):
         #c_obs_back = ( -50<obs_theta) * (obs_theta<  50) * (obs_dist<0.4)
         cf = 1.15        
 
-        #-----------------------jam process-----------------
+        #-----------------------jam turn process-----------------
         now = self.get_clock().now()
+
+        #----------------------- 265～279：旋回処理 -----------------
+        if (265 <= self.waypoint_number <= 279):
+            if np.any(c_jam_obs):
+                # 旋回開始判定
+                if not self.jam_active and not self.jam_rotation_initialized:
+                    none_elapsed = (now - self.none_jam_timer).nanoseconds / 1e9
+
+                    if none_elapsed > 1.0:
+                        self.jam_active = True
+                        self.jam_timer = now
+                        self.jam_last_print = -1
+                        self.target_yaw = (theta_z + target_wp_theta + 180.0) % 360.0 - 180.0
+                        self.jam_rotation_active = True
+                        self.jam_rotation_initialized = True
+                        print(f"JAM detected: Start rotation. Target yaw: {self.target_yaw:.1f}")
+                # 旋回中
+                if self.jam_rotation_active:
+                    yaw_error = self.target_yaw - self.ref_theta_z
+                    if yaw_error > 180:
+                        yaw_error -= 360
+                    elif yaw_error < -180:
+                        yaw_error += 360
+                    yaw_error_rad = math.radians(yaw_error)
+                    yaw_error_rad_pd = self.yaw_sensim0(yaw_error_rad)
+                    twist_msg = geometry_msgs.Twist()
+                    if abs(yaw_error) > 10:
+                        twist_msg.linear.x = 0.0
+                        twist_msg.angular.z = yaw_error_rad_pd
+                        self.cmd_vel_publisher.publish(twist_msg)
+                        return
+                    else:
+                        # 旋回完了
+                        twist_msg.linear.x = 0.0
+                        twist_msg.angular.z = 0.0
+                        self.cmd_vel_publisher.publish(twist_msg)
+                        self.jam_rotation_active = False
+                        self.jam_timer = now
+                        print("JAM rotation completed.")
+                        return
+            else:
+                # jam条件がなくなった場合は旋回処理を解除
+                self.jam_active = False
+                self.jam_rotation_active = False
+                self.jam_rotation_initialized = False
+                self.none_jam_timer = now
+        else:
+            self.jam_rotation_active = False
+            self.jam_rotation_initialized = False
+        #-----------------------jam process-----------------
+        #now = self.get_clock().now()
         if np.any(c_jam_obs):
             if (
                 (999 <= self.waypoint_number <= 999) # debug
