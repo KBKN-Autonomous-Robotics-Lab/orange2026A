@@ -62,7 +62,7 @@ class PathFollower(Node):
         )
 
         # set parameter (launch can change this parameter)
-        self.declare_parameter('odom', '/odom/wheel_spimu') # /fusion/odom_gnss_match
+        self.declare_parameter('odom', '/fusion/odom_gnss_match') # /fusion/odom_gnss_match
         
         # define parameter
         odom_topic = self.get_parameter('odom').get_parameter_value().string_value
@@ -400,8 +400,8 @@ class PathFollower(Node):
         speed = speed_set
 
         # down speed for stop waypoint
-        if (68 <= self.waypoint_number <= 68) or (self.waypoint_number == 74) or (self.waypoint_number == 92) or (self.waypoint_number == 97) or (self.waypoint_number == 128) or (self.waypoint_number == 143) or (self.waypoint_number == 144) or (self.waypoint_number == 198) or (234 <= self.waypoint_number <= 235) or (self.waypoint_number == 305) or (self.waypoint_number == 354) or (self.waypoint_number == 358) or (self.waypoint_number == 378) or (self.waypoint_number == 412) or (self.waypoint_number == 417) or (self.waypoint_number == 434) or (self.waypoint_number == 440) or (self.waypoint_number == 458):
-            speed = 0.30
+        if (68 <= self.waypoint_number <= 68) or (self.waypoint_number == 74) or (self.waypoint_number == 92) or (self.waypoint_number == 97) or (self.waypoint_number == 128) or (self.waypoint_number == 143) or (self.waypoint_number == 144) or (self.waypoint_number == 198) or (234 <= self.waypoint_number <= 235) or (self.waypoint_number == 305) or (self.waypoint_number == 354) or (356 <= self.waypoint_number <= 358) or (self.waypoint_number == 378) or (self.waypoint_number == 412) or (self.waypoint_number == 417) or (self.waypoint_number == 434) or (self.waypoint_number == 440) or (self.waypoint_number == 458):
+            speed = 0.20
         # up speed for crossing waypoint
         elif (145 <= self.waypoint_number <= 185) or (241 <= self.waypoint_number <= 279) or (320 <= self.waypoint_number <= 353) or (359 <= self.waypoint_number <= 362):
             speed = 0.70
@@ -635,6 +635,7 @@ class PathFollower(Node):
                         return
                     else:
                         # 旋回完了
+                        self.last_speed = 0.0
                         twist_msg.linear.x = 0.0
                         twist_msg.angular.z = 0.0
                         self.cmd_vel_publisher.publish(twist_msg)
@@ -765,6 +766,8 @@ class PathFollower(Node):
                     #or (290 <= self.waypoint_number <= 304 and (-30 <= theta_z <= 30))
                     #or (311 <= self.waypoint_number <= 314 and (-30 <= theta_z <= 30))
                     #or (321 <= self.waypoint_number <= 354 and (60 <= theta_z <= 120))
+                    if self.waypoint_number == 143:
+                        speed = 0.20
                     target_theta = (target_rad) * (180 / math.pi)
                     print("!!!RH!!!! Befor target_theta[deg]:",target_theta)
                     rh_obs_close = max(rh_obs[1,:]) # y0 rh min
@@ -829,10 +832,10 @@ class PathFollower(Node):
         lim_steer = 20
         #lim_steer = 30 24/11/29 ok
         #if abs(target_theta) < 10 and 0.0 < speed and speed < 0.5:
-        if abs(target_theta) < 10:
-            if 0.0 < speed:
-                if speed < 0.5:
-                    speed = 0.5 # autonav 0.8
+        #if abs(target_theta) < 10:
+        #    if 0.0 < speed:
+        #        if speed < 0.5:
+        #            speed = 0.5 # autonav 0.8
         #elif target_theta  < -lim_steer:
         if target_theta  < -lim_steer:
             speed = 0.10
@@ -935,10 +938,12 @@ class PathFollower(Node):
                 #    twist_msg.linear.x = 0.0  # 前進速度 (m/s)
                 #    twist_msg.angular.z = -0.3  # 角速度 (rad/s)
             else:
+                self.last_speed = 0.0
                 twist_msg.linear.x = 0.0  # 前進速度 (m/s)
                 twist_msg.angular.z = 0.0  # 角速度 (rad/s)
                 self.rotation_flag = 0
         else:
+            self.last_speed = 0.0
             twist_msg.linear.x = 0.0  # 前進速度 (m/s)
             twist_msg.angular.z = 0.0  # 角速度 (rad/s)
         
